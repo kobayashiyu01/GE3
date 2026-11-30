@@ -72,8 +72,6 @@ private:
 	D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle{};
 	uint32_t descriptorSizeDSV = 0;
 
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> graphicsPipelineState;
-	D3D12_GRAPHICS_PIPELINE_STATE_DESC graphicsPipelineStateDesc{};
 	Microsoft::WRL::ComPtr<ID3D12Resource> depthstencilResource;
 
 	D3D12_VIEWPORT viewport{};

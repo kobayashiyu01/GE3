@@ -288,7 +288,6 @@ void DirectXCommon::Initialize(WinApp* winApp)
 	srvDescriptorHeap = nullptr;
 	dsvDescriptorHeap = nullptr;
 	depthstencilResource = nullptr;
-	graphicsPipelineState = nullptr;
 	dxcUtils = nullptr;
 	dxcCompiler = nullptr;
 	includeHandler = nullptr;
