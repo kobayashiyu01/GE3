@@ -545,26 +545,26 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int)
 	directionalLightData->direction = { 0.0f,-1.0f,0.0f };
 	directionalLightData->intensity = 1.0f;
 
-	std::vector<Sprite*> sprites;
-	for (uint32_t i = 0;i < 5;++i) {
-		Sprite* sprite = new Sprite();
-		// 画像を交互に指定する
-		if (i % 2 == 0) {
-			sprite->Initialize(spriteCommon, "resources/uvChecker.png");
-		}
-		else {
-			sprite->Initialize(spriteCommon, "resources/monsterBall.png");
-		}
-		sprite->GetTransform().translate.x = 100.0f + i * 150.0f;
-		sprite->GetTransform().scale.x = 0.2f;
-		sprite->GetTransform().scale.y = 0.3f;
+	//std::vector<Sprite*> sprites;
+	//for (uint32_t i = 0;i < 5;++i) {
+	//	Sprite* sprite = new Sprite();
+	//	// 画像を交互に指定する
+	//	if (i % 2 == 0) {
+	//		sprite->Initialize(spriteCommon, "resources/uvChecker.png");
+	//	}
+	//	else {
+	//		sprite->Initialize(spriteCommon, "resources/monsterBall.png");
+	//	}
+	//	sprite->GetTransform().translate.x = 100.0f + i * 150.0f;
+	//	sprite->GetTransform().scale.x = 0.2f;
+	//	sprite->GetTransform().scale.y = 0.3f;
 
-		sprites.push_back(sprite);
+	//	sprites.push_back(sprite);
 
-	}
-	/*Sprite* sprite = nullptr;
+	//}
+	Sprite* sprite = nullptr;
 	sprite = new Sprite();
-	sprite->Initialize(spriteCommon, textureSrvHandleGPU);*/
+	sprite->Initialize(spriteCommon, "resources/uvChecker.png");
 
 
 	Microsoft::WRL::ComPtr<ID3D12Resource> transformationMaterialResourceObj = dxCommon->CreateBufferResource(sizeof(TransformationMatrix));
@@ -669,10 +669,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int)
 			transformationMaterialDataObj->WVP = worldviewProjectionMatrix;
 			transformationMaterialDataObj->World = worldMatrix;
 
-			for (auto sprite : sprites) {
+			/*for (auto sprite : sprites) {
 				sprite->Update();
-			}
-
+			}*/
+			sprite->Update();
 			/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #ifdef USE_IMGUI
@@ -717,7 +717,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int)
 				ImGui::TreePop();
 			}
 
-			Vector4 color = sprites[0]->GetColor();
+			//Vector4 color = sprites[0]->GetColor();
+			Vector4 color = sprite->GetColor();
 
 
 			ImGui::ColorEdit4("SpriteColor", materialColorSprite);
@@ -726,18 +727,18 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int)
 
 			if (ImGui::TreeNode("Sprite")) {
 
-				ImGui::DragFloat2("spriteTranslate", &sprites[0]->GetTransform().translate.x, 0.01f, -10.0f, 1280.0f);
-				ImGui::DragFloat2("spriteScale", &sprites[0]->GetTransform().scale.x, 0.01f, -10.0f, 1280.0f);
-				ImGui::SliderAngle("UVTRotate", &sprites[0]->GetTransform().rotate.z);
+				ImGui::DragFloat2("spriteTranslate", &sprite->GetTransform().translate.x, 0.01f, -10.0f, 1280.0f);
+				ImGui::DragFloat2("spriteScale", &sprite->GetTransform().scale.x, 0.01f, -10.0f, 1280.0f);
+				ImGui::SliderAngle("UVTRotate", &sprite->GetTransform().rotate.z);
 
 				ImGui::TreePop();
 			}
 
 			if (ImGui::TreeNode("UVTransform")) {
 
-				ImGui::DragFloat2("UVTranslate", &sprites[0]->GetUVTransform().translate.x, 0.01f, -10.0f, 10.0f);
-				ImGui::DragFloat2("UVScale", &sprites[0]->GetUVTransform().scale.x, 0.01f, -10.0f, 10.0f);
-				ImGui::SliderAngle("UVRotate", &sprites[0]->GetUVTransform().rotate.z);
+				ImGui::DragFloat2("UVTranslate", &sprite->GetUVTransform().translate.x, 0.01f, -10.0f, 10.0f);
+				ImGui::DragFloat2("UVScale", &sprite->GetUVTransform().scale.x, 0.01f, -10.0f, 10.0f);
+				ImGui::SliderAngle("UVRotate", &sprite->GetUVTransform().rotate.z);
 
 				ImGui::TreePop();
 			}
@@ -750,7 +751,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int)
 			dxCommon->PreDraw();
 
 			spriteCommon->CommonScreenSettings();
-			sprites[0]->SetColor({ materialColorSprite[0],materialColorSprite[1],materialColorSprite[2],materialColorSprite[3] });
+			sprite->SetColor({ materialColorSprite[0],materialColorSprite[1],materialColorSprite[2],materialColorSprite[3] });
 			materialDataObj->color = {
 				materialColor[0],
 				materialColor[1],
@@ -791,10 +792,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int)
 			//dxCommon->GetCommandList()->DrawInstanced(UINT(modelData.vertices.size()), 1, 0, 0);
 
 			// スプライト用
-			for (uint32_t i = 0;i < sprites.size();++i) {
+			/*for (uint32_t i = 0;i < sprites.size();++i) {
 				sprites[i]->Draw();
-			}
-
+			}*/
+			sprite->Draw();
 			//--------------------------------------
 			// ImGui描画
 			//--------------------------------------
@@ -819,9 +820,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int)
 	// 解放処理
 	delete input;
 	delete winApp;
-	for (uint32_t i = 0;i < sprites.size();++i) {
+	/*for (uint32_t i = 0;i < sprites.size();++i) {
 		delete sprites[i];
-	}
+	}*/
+	delete sprite;
 	delete spriteCommon;
 	winApp = nullptr;
 

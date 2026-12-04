@@ -21,6 +21,8 @@ void Sprite::Initialize(SpriteCommon* spriteCommon, const std::string& filePath)
 	spriteCommon_ = spriteCommon;
 	textureIndex_ = TextureManager::GetInstance()->GetTextureIndexByFilePath(filePath);
 
+	AdjustTextureSize();
+
 	CreateVertexData();
 	CreateMaterialData();
 	CreateTransformationMatrixData();
@@ -41,9 +43,9 @@ void Sprite::CreateVertexData()
 	vertexData_[0].texcoord = { 0.0f,1.0f };
 	vertexData_[1].position = { 0.0f,0.0f,0.0f,1.0f };     // 左上
 	vertexData_[1].texcoord = { 0.0f,0.0f };
-	vertexData_[2].position = { 640.0f,360.0f,0.0f,1.0f }; // 右下
+	vertexData_[2].position = { 360.0f,360.0f,0.0f,1.0f }; // 右下
 	vertexData_[2].texcoord = { 1.0f,1.0f };
-	vertexData_[3].position = { 640.0f,0.0f,0.0f,1.0f };   // 右上
+	vertexData_[3].position = { 360.0f,0.0f,0.0f,1.0f };   // 右上
 	vertexData_[3].texcoord = { 1.0f,0.0f };
 	for (int i = 0; i < 4; ++i) {
 		vertexData_[i].normal = { 0.0f,0.0f,-1.0f };
@@ -81,19 +83,85 @@ void Sprite::CreateTransformationMatrixData()
 
 void Sprite::Update()
 {
-	// 座標変換行列
-	Matrix4x4 world = MakeAffineMatrix(transform_.scale, transform_.rotate, transform_.translate);
-	Matrix4x4 view = MakeIdentity4x4();
-	Matrix4x4 proj = MakeOrthographicMatrix(0.0f, 0.0f, float(WinApp::kClientWidth), float(WinApp::kClientHeight), 0.0f, 100.0f);
-	transformationMatrixData_->WVP = Multiply(world, Multiply(view, proj));
-	transformationMatrixData_->World = world;
+    // 座標変換行列
+    Matrix4x4 world = MakeAffineMatrix(
+        transform_.scale,
+        transform_.rotate,
+        transform_.translate
+    );
 
-	// UV変換行列
-	Matrix4x4 uv = MakeScaleMatrix(uvTransform_.scale);
-	uv = Multiply(uv, MakeRotateZMatrix(uvTransform_.rotate.z));
-	uv = Multiply(uv, MakeTranslateMatrix(uvTransform_.translate));
-	materialData_->uvTransform = uv;
+    Matrix4x4 view = MakeIdentity4x4();
 
+    Matrix4x4 proj = MakeOrthographicMatrix(
+        0.0f, 0.0f,
+        float(WinApp::kClientWidth),
+        float(WinApp::kClientHeight),
+        0.0f, 100.0f
+    );
+
+    transformationMatrixData_->WVP = Multiply(world, Multiply(view, proj));
+    transformationMatrixData_->World = world;
+
+    // UV変換行列
+    Matrix4x4 uv = MakeScaleMatrix(uvTransform_.scale);
+    uv = Multiply(uv, MakeRotateZMatrix(uvTransform_.rotate.z));
+    uv = Multiply(uv, MakeTranslateMatrix(uvTransform_.translate));
+
+    materialData_->uvTransform = uv;
+
+    // アンカーポイント
+    float left = 0.0f - anchorPoint.x;
+    float right = 1.0f - anchorPoint.x;
+    float top = 0.0f - anchorPoint.y;
+    float bottom = 1.0f - anchorPoint.y;
+
+    // 左右反転
+    if (isFlipX_) {
+        left = -left;
+        right = -right;
+    }
+
+    // 上下反転
+    if (isFlipY_) {
+        top = -top;
+        bottom = -bottom;
+    }
+
+    // テクスチャ情報を取得
+    const DirectX::TexMetadata& metadata =
+        TextureManager::GetInstance()->GetMetadata(textureIndex_);
+
+    // 切り出す範囲をUV座標に変換
+    float tex_left =
+        textureLeftTop_.x / static_cast<float>(metadata.width);
+    float tex_right =
+        (textureLeftTop_.x + textureSize_.x) /
+        static_cast<float>(metadata.width);
+    float tex_top =
+        textureLeftTop_.y / static_cast<float>(metadata.height);
+    float tex_bottom =
+        (textureLeftTop_.y + textureSize_.y) /
+        static_cast<float>(metadata.height);
+
+    // 頂点位置に反映
+    vertexData_[0].position = {
+        left * size_.x, bottom * size_.y, 0.0f, 1.0f
+    };
+    vertexData_[1].position = {
+        left * size_.x, top * size_.y, 0.0f, 1.0f
+    };
+    vertexData_[2].position = {
+        right * size_.x, bottom * size_.y, 0.0f, 1.0f
+    };
+    vertexData_[3].position = {
+        right * size_.x, top * size_.y, 0.0f, 1.0f
+    };
+
+    // UV座標に反映
+    vertexData_[0].texcoord = { tex_left, tex_bottom };
+    vertexData_[1].texcoord = { tex_left, tex_top };
+    vertexData_[2].texcoord = { tex_right, tex_bottom };
+    vertexData_[3].texcoord = { tex_right, tex_top };
 }
 
 void Sprite::Draw()
@@ -107,3 +175,14 @@ void Sprite::Draw()
 	cmd->SetGraphicsRootDescriptorTable(2, TextureManager::GetInstance()->GetSrvHandleGPU(textureIndex_));
 	cmd->DrawIndexedInstanced(6, 1, 0, 0, 0);
 }
+
+void Sprite::AdjustTextureSize()
+{
+	const DirectX::TexMetadata& metadata = TextureManager::GetInstance()->GetMetadata(textureIndex_);
+	textureSize_.x = static_cast<float>(metadata.width);
+	textureSize_.y = static_cast<float>(metadata.height);
+
+	size_ = textureSize_;
+}
+
+

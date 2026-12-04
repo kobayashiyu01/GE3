@@ -128,3 +128,10 @@ D3D12_GPU_DESCRIPTOR_HANDLE TextureManager::GetSrvHandleGPU(
     TextureData& textureData = textureDatas_[textureIndex];
 	return textureData.srvHandleGPU;
 }
+
+const DirectX::TexMetadata& TextureManager::GetMetadata(uint32_t textureIndex)
+{
+    assert(textureIndex < textureDatas_.size());
+    TextureData& textureData = textureDatas_[textureIndex];
+    return textureData.metadata;
+}

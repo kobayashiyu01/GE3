@@ -34,16 +34,23 @@ public:
 	void Update();
 	void Draw();
 
-	
 
+private:
+	void AdjustTextureSize();
 
 
 private:
 
 	Math::Vector2 position_ = { 0.0f,0.0f };
-
+	Math::Vector2 anchorPoint = { 0.0f,0.0f };
+	Math::Vector2 textureLeftTop_ = { 0.0f,0.0f };
+	Math::Vector2 size_ = { 100.0f, 100.0f };
+	Math::Vector2 textureSize_ = { 100.0f,100.0f };
 	SpriteCommon* spriteCommon_ = nullptr;
 	uint32_t textureIndex_ = 0;
+
+	bool isFlipX_ = false;
+	bool isFlipY_ = false;
 
 	// 頂点
 	Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_;
@@ -67,6 +74,21 @@ public:
 
 	const Math::Vector4& GetColor() const { return materialData_->color; }
 	void SetColor(const Math::Vector4& color) { materialData_->color = color; }
+
+	const Math::Vector2& GetAnchorPoint() const { return anchorPoint; }
+	void SetAnchorPoint(const Math::Vector2& anchorPoint) { this->anchorPoint = anchorPoint; }
+
+	void SetFlipX(bool isFlipX) { isFlipX_ = isFlipX; }
+	bool GetFlipX() const { return isFlipX_; }
+
+	void SetFlipY(bool isFlipY) { isFlipY_ = isFlipY; }
+	bool GetFlipY() const { return isFlipY_; }
+
+	const Math::Vector2& GetTextureLeftTop() const { return textureLeftTop_; }
+	void SetTextureLeftTop(const Math::Vector2& textureLeftTop) { textureLeftTop_ = textureLeftTop; }
+
+	const Math::Vector2& GetTextureSize() const { return textureSize_; }
+	void SetTextureSize(const Math::Vector2& textureSize) { textureSize_ = textureSize; }
 
 	// ImGuiなどから直接いじれるように参照を返す
 	Math::Transforms& GetTransform() { return transform_; }
