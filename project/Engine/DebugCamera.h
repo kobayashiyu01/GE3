@@ -16,16 +16,12 @@ private:
 
 	Math::Matrix4x4 viewMatrix_{};	
 
-	Math::Matrix4x4 MakeViewMatrix(const Vector3& scale, const Vector3& rotate, const Vector3& translate);
+	Math::Matrix4x4 MakeViewMatrix(const Math::Vector3& scale, const Math::Vector3& rotate, const Math::Vector3& translate);
 
 public:
 
 	void Initialize();
 	void Update();
-
-
-	Math::Matrix4x4 MakePerspectiveFovMatrix(float fovY, float aspectRatio, float nearClip, float farClip);
-	Math::Matrix4x4 MakeOrthographicMatrix(float left, float top, float right, float bottom, float nearClip, float farClip);
 	Math::Matrix4x4 GetViewMatrix();
 };
 

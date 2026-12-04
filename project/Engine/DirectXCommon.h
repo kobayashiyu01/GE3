@@ -37,6 +37,7 @@ public:
 
 private:
 
+
 	WinApp* winApp = nullptr;
 
 	Microsoft::WRL::ComPtr<ID3D12Device> device;
@@ -46,7 +47,7 @@ private:
 
 	Microsoft::WRL::ComPtr<ID3D12CommandAllocator> commandAllocator;
 	Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> commandList;
-	
+
 	Microsoft::WRL::ComPtr<ID3D12CommandQueue> commandQueue;
 	D3D12_COMMAND_QUEUE_DESC commandQueueDesc{};
 
@@ -90,10 +91,10 @@ private:
 
 	Microsoft::WRL::ComPtr<ID3D12Resource> CreateDepthStencilTextureResource(int32_t width, int32_t height);
 
-
-
 public:
 
+	static const uint32_t kMaxSRVCount;
+	
 	IDxcBlob* CompileShader(
 		// compilerするShaderファイルへのパス
 		const std::wstring& filePath,

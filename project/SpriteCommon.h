@@ -13,6 +13,7 @@ public:
 	void Update();
 
 	DirectXCommon* GetDxCommon() const { return dxCommon_; }
+	D3D12_GRAPHICS_PIPELINE_STATE_DESC GetGraphicsPipelineStateDesc() const { return graphicsPipelineStateDesc; }
 private:
 	
 	DirectXCommon* dxCommon_;
