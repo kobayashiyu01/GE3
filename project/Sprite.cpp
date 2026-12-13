@@ -39,14 +39,14 @@ void Sprite::CreateVertexData()
 	vertexBufferView_.StrideInBytes = sizeof(VertexData);
 	vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData_));
 
-	vertexData_[0].position = { 0.0f,360.0f,0.0f,1.0f };   // 左下
-	vertexData_[0].texcoord = { 0.0f,1.0f };
-	vertexData_[1].position = { 0.0f,0.0f,0.0f,1.0f };     // 左上
-	vertexData_[1].texcoord = { 0.0f,0.0f };
-	vertexData_[2].position = { 360.0f,360.0f,0.0f,1.0f }; // 右下
-	vertexData_[2].texcoord = { 1.0f,1.0f };
-	vertexData_[3].position = { 360.0f,0.0f,0.0f,1.0f };   // 右上
-	vertexData_[3].texcoord = { 1.0f,0.0f };
+    vertexData_[0].position = { 0.0f, 1.0f, 0.0f, 1.0f };
+    vertexData_[0].texcoord = { 0.0f, 1.0f };
+    vertexData_[1].position = { 0.0f, 0.0f, 0.0f, 1.0f };
+    vertexData_[1].texcoord = { 0.0f, 0.0f };
+    vertexData_[2].position = { 1.0f, 1.0f, 0.0f, 1.0f };
+    vertexData_[2].texcoord = { 1.0f, 1.0f };
+    vertexData_[3].position = { 1.0f, 0.0f, 0.0f, 1.0f };
+    vertexData_[3].texcoord = { 1.0f, 0.0f };
 	for (int i = 0; i < 4; ++i) {
 		vertexData_[i].normal = { 0.0f,0.0f,-1.0f };
 	}
@@ -83,6 +83,11 @@ void Sprite::CreateTransformationMatrixData()
 
 void Sprite::Update()
 {
+    // メンバ変数を Transform に反映
+    transform_.translate = { position_.x, position_.y, 0.0f };
+    transform_.rotate = { 0.0f, 0.0f, rotation_ };
+    transform_.scale = { 1.0f, 1.0f, 1.0f };   // ← 重要（下で説明）
+
     // 座標変換行列
     Matrix4x4 world = MakeAffineMatrix(
         transform_.scale,
@@ -156,6 +161,7 @@ void Sprite::Update()
     vertexData_[3].position = {
         right * size_.x, top * size_.y, 0.0f, 1.0f
     };
+
 
     // UV座標に反映
     vertexData_[0].texcoord = { tex_left, tex_bottom };

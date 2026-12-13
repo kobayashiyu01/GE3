@@ -10,7 +10,13 @@
 #include "Engine/Logger.h"
 #include "SpriteCommon.h"
 #include "Sprite.h"
+#include "Object3dCommon.h"
+#include "Object3d.h"
+#include "ModelCommon.h"
+#include "Model.h"
+#include "ModelManager.h"
 #include "TextureManager.h"
+#include "PipeLineManager.h"
 #pragma comment(lib,"dxcompiler.lib")
 #pragma comment(lib, "dxguid.lib")
 #pragma comment(lib,"xaudio2.lib")
@@ -25,29 +31,6 @@
 #pragma comment(lib, "Dbghelp.lib")
 
 using namespace Math;
-
-struct MaterialData
-{
-	std::string textureFilePath;
-};
-struct ModelData
-{
-	std::vector<VertexData> vertices;
-	MaterialData material;
-};
-struct TransformationMatrix
-{
-	Matrix4x4 WVP;
-	Matrix4x4 World;
-};
-
-struct DirectionalLight
-{
-	Vector4 color; //!< ライトの色
-	Vector3 direction; //!< ライトの向き
-	float intensity; //!< 輝度
-};
-
 
 struct D3DResourceLeakChecker
 {
@@ -115,20 +98,6 @@ float materialColorSprite[4] =
 	1.0f
 };
 
-
-Matrix4x4 MakeScaleMatrix(const Vector3& scale)
-{
-	Matrix4x4 result =
-	{
-		scale.x, 0.0f,    0.0f,    0.0f,
-		0.0f,    scale.y, 0.0f,    0.0f,
-		0.0f,    0.0f,    scale.z, 0.0f,
-		0.0f,    0.0f,    0.0f,    1.0f
-	};
-
-	return result;
-}
-
 static LONG WINAPI ExportDump(EXCEPTION_POINTERS* exception)
 {
 
@@ -159,146 +128,6 @@ static LONG WINAPI ExportDump(EXCEPTION_POINTERS* exception)
 	// 他に関連づけられているSEH例外ハンドラがあれば実行。通常はプロセスを終了する
 	return EXCEPTION_EXECUTE_HANDLER;
 }
-
-// ウィンドウプロシージャ
-LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg,
-	WPARAM wparam, LPARAM lparam) {
-#ifdef USE_IMGUI
-	if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam)) {
-		return true;
-	}
-	// メッセージに応じてゲーム固有の処理を行う
-#endif // USE_IMGUI
-	switch (msg) {
-		// ウィンドウが破棄された
-	case WM_DESTROY:
-		// OSに対して、アプリの終了を伝える
-		PostQuitMessage(0);
-		return 0;
-	}
-
-	// 標準 のメッセージ処理を行う
-	return DefWindowProc(hwnd, msg, wparam, lparam);
-
-}
-
-MaterialData LoadMaterialTemplateFile(const std::string& directoryPath, const std::string& filename) {
-
-	// 1.中で必要になるファイルの宣言
-	MaterialData materialData; // 構築するMaterialData
-	std::string line; // ファイルから読んだ1行を格納するもの
-
-	// 2.ファイルを開く
-	std::ifstream file(directoryPath + "/" + filename); // ファイルを開く
-	assert(file.is_open()); // とりあえず開けなかったら止める
-
-	// 3.実際にファイルを読み、MaterialDataを構築していく
-	while (std::getline(file, line)) {
-		std::string identifier;
-		std::istringstream s(line);
-		s >> identifier;
-
-		// identifierに応じた処理
-		if (identifier == "map_Kd") {
-			std::string textureFilename;
-			s >> textureFilename;
-
-			// 連結してファイルパスにする
-			materialData.textureFilePath = directoryPath + "/" + textureFilename;
-		}
-	}
-
-	// 4.MaterialData を返す
-	return materialData;
-}
-
-ModelData LoadObjFile(const std::string& directoryPath, const std::string& filename) {
-
-	// 1. 中で必要となる変数の宣言
-	ModelData modelData; // 構築するModelData
-
-	std::vector<Vector4> positions; // 位置
-	std::vector<Vector3> normals; // 法線
-	std::vector<Vector2> texcoords; // テクスチャ座標
-	std::string line; // ファイルから読んだ1行を格納するもの
-
-	// 2. ファイルを開く
-	std::ifstream file(directoryPath + "/" + filename); // ファイルを開く
-	assert(file.is_open()); // とりあえず開けなかったら止める
-
-	// 3. 実際にファイルを読み、ModelDataを構築していく
-	while (std::getline(file, line)) {
-		std::string identifier;
-		std::istringstream s(line);
-		s >> identifier; // 先頭の識別子を読む
-
-		// identifierに応じた処理 v:位置
-		if (identifier == "v") {
-			Vector4 position;
-			s >> position.x >> position.y >> position.z;
-			position.w = 1.0f;
-			positions.push_back(position);
-		}                   // vt:テクスチャ座標
-		else if (identifier == "vt") {
-			Vector2 texcoord;
-			s >> texcoord.x >> texcoord.y;
-			texcoords.push_back(texcoord);
-		}                   // vn:法線
-		else if (identifier == "vn") {
-			Vector3 normal;
-			s >> normal.x >> normal.y >> normal.z;
-			normals.push_back(normal);
-		}                   // f:面
-		else if (identifier == "f") {
-
-			VertexData triangle[3];
-
-			// 面は三角限定。そのほかは未対応
-			for (int32_t faceVertex = 0; faceVertex < 3;++faceVertex) {
-
-				//．．．ここは今までと同じ．．．
-				std::string vertexDefinition;
-				s >> vertexDefinition;
-
-				// 頂点の要素へのIndexは「位置/UV/法線」で格納されているので、分解してIndexを取得する
-				std::istringstream v(vertexDefinition);
-				uint32_t elementIndices[3];
-				for (int32_t element = 0; element < 3;++element) {
-					std::string index;
-					std::getline(v, index, '/'); // /区切りでインデックスを読んでいく
-					elementIndices[element] = std::stoi(index);
-				}
-
-				// 要素へのIndexから、実際の要素の値を取得して、頂点を構築する
-				Vector4 position = positions[elementIndices[0] - 1];
-				position.x *= -1;
-				Vector2 texcoord = texcoords[elementIndices[1] - 1];
-				Vector3 normal = normals[elementIndices[2] - 1];
-				normal.x *= -1;
-				texcoord.y = 1.0f - texcoord.y;
-				VertexData vertex = { position,texcoord,normal };
-
-				triangle[faceVertex] = { position,texcoord,normal };
-			}
-			// 頂点を逆順で登録することで、周り順を逆にする
-			modelData.vertices.push_back(triangle[2]);
-			modelData.vertices.push_back(triangle[1]);
-			modelData.vertices.push_back(triangle[0]);
-		}
-		else if (identifier == "mtllib") {
-			// materialTemplateLibraryファイルの名前を取得する
-			std::string materialFilename;
-			s >> materialFilename;
-
-			// 基本的にobjファイルと同一階層にmtlは存在させるので、ディレクトリ名とファイル名を渡す
-			modelData.material = LoadMaterialTemplateFile(directoryPath, materialFilename);
-		}
-	}
-
-	// 4. ModelDataを返す
-	return modelData;
-}
-
 
 SoundData SoundLoadWave(const char* filename) {
 
@@ -414,18 +243,29 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int)
 	HRESULT hr = CoInitializeEx(0, COINIT_MULTITHREADED);
 	assert(SUCCEEDED(hr));
 	SetUnhandledExceptionFilter(ExportDump);
-
+#pragma region 基盤システムの初期化
 	WinApp* winApp = nullptr;
+	DirectXCommon* dxCommon = nullptr;
+	SpriteCommon* spriteCommon = nullptr;
+	Object3dCommon* object3dCommon = nullptr;
+	PipelineManager* pipelineManager = nullptr;
 
 	winApp = new WinApp();
-	winApp->Initialize();
-
-	DirectXCommon* dxCommon = nullptr;
 	dxCommon = new DirectXCommon();
+	spriteCommon = new SpriteCommon();
+	object3dCommon = new Object3dCommon();
+	pipelineManager = new PipelineManager();
+
+	winApp->Initialize();
 	dxCommon->Initialize(winApp);
-
 	TextureManager::GetInstance()->Initialize(dxCommon);
+	ModelManager::GetInstance()->Initialize(dxCommon);
+	pipelineManager->Initialize(dxCommon);
+	spriteCommon->Initialize(dxCommon, pipelineManager);
+	object3dCommon->Initialize(dxCommon, pipelineManager);
 
+
+#pragma endregion 基盤システムの初期化
 	/////////////////////////////////////////////////////////////↑ここまでWindow処理
 
 
@@ -458,39 +298,11 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int)
 	// ファイルを作って書き込み準備
 	std::ofstream logStream(logFilePath);
 
-
-	//////////////////////////////////////////////////////////↓ここからDirectX12
-
-	//dxcommon->DeviceInitialize();
-
-	//////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-	//dxCommon->CommandListInitialize();
-
-	///////////////////////////////////////////////////////////////////////////////////↓スワップチェーン
-
-	//dxCommon->SwapChainInitialize();	
-
-
-	// dxCommon->RenderTargetViewInitialize();
-
-	// 初期値0でFenceを作る
-// dxCommon->FenceInitialize();
-
-
-// dxcCompilerを初期化
-	// dxCommon->DxcCompilerInitialize();
-
-	// Input呼び出し
-
 	Input* input = nullptr;
 	input = new Input();
 	input->Initialize(winApp);
 
-
-
 	///////////////////////////////////////////////////////////////////////////////////
-
 
 	// 1枚目のテクスチャを読み込む
 	TextureManager::GetInstance()->LoadTexture("resources/uvChecker.png");
@@ -498,123 +310,28 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int)
 	// 2枚目のテクスチャを読み込む
 	TextureManager::GetInstance()->LoadTexture("resources/monsterBall.png");
 
-	// モデル読み込み
-	ModelData modelData = LoadObjFile("resources", "plane.obj");
-
-	// 2枚目のTextureを読んで転送する
-	DirectX::ScratchImage mipImages2 = dxCommon->LoadTexture(modelData.material.textureFilePath);
-	const DirectX::TexMetadata& metadata2 = mipImages2.GetMetadata();
-	Microsoft::WRL::ComPtr<ID3D12Resource> textureResource2 = dxCommon->CreateTextureResource(metadata2);
-	dxCommon->UploadTextureData(textureResource2, mipImages2);
-
-
-	// metaDataを基にSRVを設定
-	D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc2{};
-	srvDesc2.Format = metadata2.format;
-	srvDesc2.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-	srvDesc2.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D; // 2Dテクスチャ
-	srvDesc2.Texture2D.MipLevels = UINT(metadata2.mipLevels);
-
-	// SRVを作成するDescriptorHeapの場所を決める
-	D3D12_CPU_DESCRIPTOR_HANDLE textureSrvHandleCPU = dxCommon->GetSRVCPUDescriptorHandle(1);
-	D3D12_GPU_DESCRIPTOR_HANDLE textureSrvHandleGPU = dxCommon->GetSRVGPUDescriptorHandle(1);
-
-	D3D12_CPU_DESCRIPTOR_HANDLE textureSrvHandleCPU2 = dxCommon->GetSRVCPUDescriptorHandle(2);
-	D3D12_GPU_DESCRIPTOR_HANDLE textureSrvHandleGPU2 = dxCommon->GetSRVGPUDescriptorHandle(2);
-
-	// 先頭はImGuiが使っているのでその次を使う
-	textureSrvHandleCPU.ptr += dxCommon->GetDevice()->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-	textureSrvHandleGPU.ptr += dxCommon->GetDevice()->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-
-	// SRVの生成
-
-	dxCommon->GetDevice()->CreateShaderResourceView(textureResource2.Get(), &srvDesc2, textureSrvHandleCPU2);
-
-	////////////////////////////////////////////////////////////////////////////////////////////
-	SpriteCommon* spriteCommon = nullptr;
-	spriteCommon = new SpriteCommon();
-	spriteCommon->Initialize(dxCommon);
-
-	Microsoft::WRL::ComPtr<ID3D12Resource> directionalLight = dxCommon->CreateBufferResource(sizeof(DirectionalLight));
-
-	DirectionalLight* directionalLightData = nullptr;
-
-	directionalLight->Map(0, nullptr, reinterpret_cast<void**>(&directionalLightData));
-
-	directionalLightData->color = { 1.0f,1.0f,1.0f,1.0f };
-	directionalLightData->direction = { 0.0f,-1.0f,0.0f };
-	directionalLightData->intensity = 1.0f;
-
-	//std::vector<Sprite*> sprites;
-	//for (uint32_t i = 0;i < 5;++i) {
-	//	Sprite* sprite = new Sprite();
-	//	// 画像を交互に指定する
-	//	if (i % 2 == 0) {
-	//		sprite->Initialize(spriteCommon, "resources/uvChecker.png");
-	//	}
-	//	else {
-	//		sprite->Initialize(spriteCommon, "resources/monsterBall.png");
-	//	}
-	//	sprite->GetTransform().translate.x = 100.0f + i * 150.0f;
-	//	sprite->GetTransform().scale.x = 0.2f;
-	//	sprite->GetTransform().scale.y = 0.3f;
-
-	//	sprites.push_back(sprite);
-
-	//}
 	Sprite* sprite = nullptr;
 	sprite = new Sprite();
 	sprite->Initialize(spriteCommon, "resources/uvChecker.png");
 
+	ModelManager::GetInstance()->LoadModel("plane.obj");
 
-	Microsoft::WRL::ComPtr<ID3D12Resource> transformationMaterialResourceObj = dxCommon->CreateBufferResource(sizeof(TransformationMatrix));
+	Object3d* object3d = nullptr;
+	object3d = new Object3d();
+	object3d->Initialize(object3dCommon);
+	object3d->SetModel("plane.obj");
+	object3d->SetTranslate({ -1.5f, 0.0f, 0.0f });
 
-	// データを書き込む
-	TransformationMatrix* transformationMaterialDataObj = nullptr;
+	Object3d* object3d2 = nullptr;
+	object3d2 = new Object3d();
+	object3d2->Initialize(object3dCommon);
+	object3d2->SetModel("plane.obj");
+	object3d->SetTranslate({ 1.5f, 0.0f, 0.0f });
 
-	// 書き込むためのアドレスを取得
-	transformationMaterialResourceObj->Map(0, nullptr, reinterpret_cast<void**>(&transformationMaterialDataObj));
-
-	// 単位行列を書き込んでおく
-	transformationMaterialDataObj->World = MakeIdentity4x4();
-	transformationMaterialDataObj->WVP = MakeIdentity4x4();
-
-
-	// マテリアル用のリソースを作る。今回はcolor1つ分のサイズを用意する
-	Microsoft::WRL::ComPtr<ID3D12Resource> materialResourceObj = dxCommon->CreateBufferResource(sizeof(Sprite::Material));
-
-	// マテリアルにデータを書き込む
-	Sprite::Material* materialDataObj = nullptr;
-
-	// 書き込むためのアドレスを取得
-	materialResourceObj->Map(0, nullptr, reinterpret_cast<void**>(&materialDataObj));
-
-	// 今回は赤を書き込んでみる
-	materialDataObj->color = { 1.0f, 1.0f, 1.0f, 1.0f };
-	materialDataObj->enableLighting = 1;
-	materialDataObj->uvTransform = MakeIdentity4x4();
-
-
-	// DepthstencilStateの設定
-	D3D12_DEPTH_STENCIL_DESC depthStencilDesc{};
-
-	// Depthの機能を有効にする
-	depthStencilDesc.DepthEnable = true;
-
-	// 書き込みします
-	depthStencilDesc.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
-
-	// 比較関数はLessWqual。つまり、近ければ描画される
-	depthStencilDesc.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
-
-	// 誰も捕捉しなかった場合に(Unhandled)、補足する関数を登録
-	// main関数始まってすぐに登録すると良い
 
 	MSG msg{};
 
-	Transforms transform{ {1.0f,1.0f,1.0f},{0.0f,0.0f,0.0f},{0.0f,0.0f,0.0f} };
-
-	Transforms cameraTransform{ {1.0f,1.0f,1.0f},{0.0f,0.0f,0.0f},{0.0f,0.0f,-5.0f} };
+	Transforms cameraTransform{ { 1.0f,1.0f,1.0f },{ 0.0f,0.0f,0.0f },{ 0.0f,0.0f,-5.0f } };
 
 
 	DebugCamera* debugCamera = nullptr;
@@ -659,19 +376,14 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int)
 			}
 			debugCamera->Update(/*{io.MouseDelta.x, io.MouseDelta.y}*/);
 
-			//ゲームの処理
-			//transform.rotate.y += 0.03f;
-			Matrix4x4 worldMatrix = MakeAffineMatrix(transform.scale, transform.rotate, transform.translate);
+
 			Matrix4x4 viewMatrix = debugCamera->GetViewMatrix();
-			Matrix4x4 projectionMatrix = MakePerspectiveFovMatrix(0.45f, float(WinApp::kClientWidth) / float(WinApp::kClientHeight), 0.1f, 100.0f);
-			Matrix4x4 worldviewProjectionMatrix = Multiply(worldMatrix, Multiply(viewMatrix, projectionMatrix));
+			Matrix4x4 projectionMatrix = MakePerspectiveFovMatrix(
+				0.45f, float(WinApp::kClientWidth) / float(WinApp::kClientHeight), 0.1f, 100.0f);
 
-			transformationMaterialDataObj->WVP = worldviewProjectionMatrix;
-			transformationMaterialDataObj->World = worldMatrix;
+			object3d->Update(viewMatrix, projectionMatrix);
+			object3d2->Update(viewMatrix, projectionMatrix);
 
-			/*for (auto sprite : sprites) {
-				sprite->Update();
-			}*/
 			sprite->Update();
 			/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -684,8 +396,6 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int)
 			ImGui::ShowDemoWindow();
 			ImGui::Begin("Debug");
 
-
-
 			if (ImGui::TreeNode("Cameras")) {
 				ImGui::DragFloat3("CameraTranslate", &cameraTransform.translate.x, 0.01f, -20.0f);
 				ImGui::SliderAngle("CameraRotateX", &cameraTransform.rotate.x);
@@ -696,50 +406,50 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int)
 				ImGui::TreePop();
 			}
 
-			if (ImGui::TreeNode("Obj")) {
-
-				ImGui::SliderAngle("objRotateX", &transform.rotate.x);
-				ImGui::SliderAngle("objRotateY", &transform.rotate.y);
-				ImGui::SliderAngle("objRotateZ", &transform.rotate.z);
-
-
-				ImGui::TreePop();
-			}
-
-
-
-			if (ImGui::TreeNode("Ligthing")) {
-
-				ImGui::DragFloat3("LightDirection", &directionalLightData->direction.x, 0.01f, 10.0f);
-				ImGui::DragFloat("LightIntensity", &directionalLightData->intensity, 0.01f, 10.0f);
-				ImGui::DragFloat4("LightColor", &directionalLightData->color.x);
-
-				ImGui::TreePop();
-			}
-
-			//Vector4 color = sprites[0]->GetColor();
-			Vector4 color = sprite->GetColor();
-
-
-			ImGui::ColorEdit4("SpriteColor", materialColorSprite);
-
-			ImGui::ColorEdit4("OBJColor", materialColor);
-
 			if (ImGui::TreeNode("Sprite")) {
 
-				ImGui::DragFloat2("spriteTranslate", &sprite->GetTransform().translate.x, 0.01f, -10.0f, 1280.0f);
-				ImGui::DragFloat2("spriteScale", &sprite->GetTransform().scale.x, 0.01f, -10.0f, 1280.0f);
-				ImGui::SliderAngle("UVTRotate", &sprite->GetTransform().rotate.z);
+				Vector4 color = sprite->GetColor();
+				ImGui::ColorEdit4("SpriteColor", materialColorSprite);
 
+				Vector2 position = sprite->GetPosition();
+				ImGui::DragFloat2("spritePosition", &position.x, 1.0f, 0.0f, 1280.0f);
+				sprite->SetPosition(position);
+				float rotation = sprite->GetRotation();
+				ImGui::SliderAngle("spriteRotation", &rotation);
+				sprite->SetRotation(rotation);
+				Vector2 size = sprite->GetSize();
+				ImGui::DragFloat2("spriteSize", &size.x, 1.0f, 0.0f, 1280.0f);
+				sprite->SetSize(size);
+
+
+				if (ImGui::TreeNode("UVTransform")) {
+
+					ImGui::DragFloat2("UVTranslate", &sprite->GetUVTransform().translate.x, 0.01f, -10.0f, 10.0f);
+					ImGui::DragFloat2("UVScale", &sprite->GetUVTransform().scale.x, 0.01f, -10.0f, 10.0f);
+					ImGui::SliderAngle("UVRotate", &sprite->GetUVTransform().rotate.z);
+
+					ImGui::TreePop();
+				}
 				ImGui::TreePop();
 			}
 
-			if (ImGui::TreeNode("UVTransform")) {
+			if (ImGui::TreeNode("Obj")) {
 
-				ImGui::DragFloat2("UVTranslate", &sprite->GetUVTransform().translate.x, 0.01f, -10.0f, 10.0f);
-				ImGui::DragFloat2("UVScale", &sprite->GetUVTransform().scale.x, 0.01f, -10.0f, 10.0f);
-				ImGui::SliderAngle("UVRotate", &sprite->GetUVTransform().rotate.z);
+				ImGui::ColorEdit4("OBJColor", materialColor);
+				Vector3 rotate = object3d->GetRotate();
+				ImGui::SliderAngle("objRotateX", &rotate.x);
+				ImGui::SliderAngle("objRotateY", &rotate.y);
+				ImGui::SliderAngle("objRotateZ", &rotate.z);
+				object3d->SetRotate(rotate);
 
+				if (ImGui::TreeNode("Ligthing")) {
+
+					float lightIntensity = object3d->GetLightIntensity();
+					ImGui::DragFloat("LightIntensity", &lightIntensity, 0.01f, 0.0f, 10.0f);
+					object3d->SetLightIntensity(lightIntensity);
+
+					ImGui::TreePop();
+				}
 				ImGui::TreePop();
 			}
 
@@ -750,64 +460,27 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int)
 
 			dxCommon->PreDraw();
 
+			// ---- 3D ----
+			object3dCommon->CommonScreenSettings();
+			object3d->Draw();
+			object3d2->Draw();
+
+			// ---- 2D ----
 			spriteCommon->CommonScreenSettings();
-			sprite->SetColor({ materialColorSprite[0],materialColorSprite[1],materialColorSprite[2],materialColorSprite[3] });
-			materialDataObj->color = {
-				materialColor[0],
-				materialColor[1],
-				materialColor[2],
-				materialColor[3]
-			};
-
-			materialDataObj->enableLighting = 1;
-
-			//dxCommon->GetCommandList()->IASetIndexBuffer(&indexBufferViewSprite);
-			dxCommon->GetCommandList()->SetGraphicsRootConstantBufferView(0, materialResourceObj->GetGPUVirtualAddress());
-			//dxCommon->GetCommandList()->SetGraphicsRootConstantBufferView(1, transformationResource->GetGPUVirtualAddress());
-			dxCommon->GetCommandList()->SetGraphicsRootConstantBufferView(3, directionalLight->GetGPUVirtualAddress());
-
-
-
-
-			Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heaps[] = {
-			 dxCommon->GetSRVDescriptorHeap()
-			};
-			dxCommon->GetCommandList()->SetDescriptorHeaps(1, heaps->GetAddressOf());
-			// 実際のcommandListのImGuiの描画コマンドを積む
-			dxCommon->GetCommandList()->SetGraphicsRootDescriptorTable(2, textureSrvHandleGPU);
-
-
-
-			//--------------------------------------
-			// 三角形描画
-			//--------------------------------------
-
-
-			//dxCommon->GetCommandList()->SetGraphicsRootSignature(rootSignature.Get());
-			//dxCommon->GetCommandList()->SetPipelineState(graphicsPipelineState.Get());
-			//dxCommon->GetCommandList()->IASetVertexBuffers(0, 1, &vertexBufferview);
-			//dxCommon->GetCommandList()->SetGraphicsRootConstantBufferView(1, transformationMaterialResourceObj->GetGPUVirtualAddress());
-
-			//materialDataObj->enableLighting = 1;
-			//dxCommon->GetCommandList()->DrawInstanced(UINT(modelData.vertices.size()), 1, 0, 0);
-
-			// スプライト用
-			/*for (uint32_t i = 0;i < sprites.size();++i) {
-				sprites[i]->Draw();
-			}*/
+			sprite->SetColor({ materialColorSprite[0], materialColorSprite[1],
+							   materialColorSprite[2], materialColorSprite[3] });
 			sprite->Draw();
-			//--------------------------------------
-			// ImGui描画
-			//--------------------------------------
+
 #ifdef USE_IMGUI
 			ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), dxCommon->GetCommandList());
-#endif // USE_IMGUI
-
+#endif
 			dxCommon->PostDraw();
 
 		}
 
 	}
+
+	// 解放処理
 #ifdef USE_IMGUI
 	ImGui_ImplDX12_Shutdown();
 	ImGui_ImplWin32_Shutdown();
@@ -815,24 +488,30 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int)
 #endif
 
 
-
-
-	// 解放処理
-	delete input;
-	delete winApp;
-	/*for (uint32_t i = 0;i < sprites.size();++i) {
-		delete sprites[i];
-	}*/
-	delete sprite;
-	delete spriteCommon;
-	winApp = nullptr;
-
+	// 音声データ解放
+	SoundUnload(&soundData1);
 	//xAudio2解放
 	xAudio2.Reset();
 
-	// 音声データ解放
-	SoundUnload(&soundData1);
-	winApp->Finalize();
+	delete object3d2;
+	delete object3d;
+	delete sprite;
+	delete object3dCommon;
+	delete spriteCommon;
+	pipelineManager->Finalize();
+	delete pipelineManager;
+	delete debugCamera;
+	delete input;
+
+
+	ModelManager::GetInstance()->Finalize();
 	TextureManager::GetInstance()->Finalize();
+	delete dxCommon;
+	winApp->Finalize();
+	delete winApp;
+	winApp = nullptr;
+
+	CoUninitialize();
+
 	return 0;
 }

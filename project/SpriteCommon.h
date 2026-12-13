@@ -1,14 +1,12 @@
 #pragma once
 #include "Engine/DirectXCommon.h"
-
+#include "PipeLineManager.h"
 
 class SpriteCommon
 {
 
 public:
-	void Initialize(DirectXCommon* dxCommon);
-	void CreateRootSigunature();
-	void CreateGtaphicsPipeline();
+	void Initialize(DirectXCommon* dxCommon, PipelineManager* pipelineManager);
 	void CommonScreenSettings();
 	void Update();
 
@@ -16,10 +14,9 @@ public:
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC GetGraphicsPipelineStateDesc() const { return graphicsPipelineStateDesc; }
 private:
 	
-	DirectXCommon* dxCommon_;
-
+	DirectXCommon* dxCommon_ = nullptr;
+	PipelineManager* pipelineManager_ = nullptr;
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature = nullptr;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> graphicsPipelineState;
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC graphicsPipelineStateDesc{};
 };
 
